@@ -158,7 +158,7 @@ index 5525139a..c6f2875e 100644
 +}
 \ No newline at end of file
 diff --git a/apps/web/public/sw.js b/apps/web/public/sw.js
-index 3ce3bae5..f904bb60 100644
+index 3ce3bae5..1df8af16 100644
 --- a/apps/web/public/sw.js
 +++ b/apps/web/public/sw.js
 @@ -10,15 +10,32 @@
@@ -168,9 +168,9 @@ index 3ce3bae5..f904bb60 100644
 -const CACHE_NAME = "openreel-v2";
 -const STATIC_CACHE_NAME = "openreel-static-v2";
 -const DYNAMIC_CACHE_NAME = "openreel-dynamic-v2";
-+const CACHE_NAME = "openreel-v3";
-+const STATIC_CACHE_NAME = "openreel-static-v3";
-+const DYNAMIC_CACHE_NAME = "openreel-dynamic-v3";
++const CACHE_NAME = "openreel-v4";
++const STATIC_CACHE_NAME = "openreel-static-v4";
++const DYNAMIC_CACHE_NAME = "openreel-dynamic-v4";
 +
 +// Jarvis Reel: the app can live under a sub-path (GitHub Pages), so every URL is relative to this file.
 +const BASE = new URL("./", self.location).pathname;
@@ -439,6 +439,112 @@ index 73b4a820..4eb5bb07 100644
          </DialogHeader>
          <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1.5 text-[12px]">
            <dt className="text-fg-muted">Version</dt>
+diff --git a/apps/web/src/components/editor/EditorInterface.tsx b/apps/web/src/components/editor/EditorInterface.tsx
+index 418a0cc6..cce0c257 100644
+--- a/apps/web/src/components/editor/EditorInterface.tsx
++++ b/apps/web/src/components/editor/EditorInterface.tsx
+@@ -37,7 +37,9 @@ import { useInspectorNavigationStore } from "../../stores/inspector-navigation-s
+ import { useKeyboardShortcuts } from "../../hooks/useKeyboardShortcuts";
+ import { useEditorInitialization } from "../../hooks/useEditorInitialization";
+ import { useCompactEditor } from "../../hooks/useCompactEditor";
+-import { usePhoneEditor } from "../../hooks/usePhoneEditor";
++import { usePhoneEditor, usePhoneLandscape } from "../../hooks/usePhoneEditor";
++import { useQuickEditPreference } from "./quick/QuickEdit";
++const QuickEdit = React.lazy(() => import("./quick/QuickEdit"));
+ import { usePreviewProxyPreference } from "../../hooks/use-preview-proxy-preference";
+ import { startProxyIngest } from "../../services/proxy-ingest";
+ import { useMediaWaveforms } from "../../hooks/use-media-waveforms";
+@@ -169,9 +171,13 @@ registerSmoothKeyframeRefresh(refreshSmoothKeyframesAfterEdit);
+ export const EditorInterface: React.FC = () => {
+   const compact = useCompactEditor();
+   const phone = usePhoneEditor();
++  const [quickPref, setQuickPref] = useQuickEditPreference();
++  const quick = phone && quickPref;
++  const phoneLandscape = usePhoneLandscape() && phone;
+   const tourRequested = useTourHostRequested();
+   const tourHostWanted = tourRequested || (typeof window !== "undefined" && window.openreel?.platform !== "desktop");
+   const [compactPanel, setCompactPanel] = useState<"timeline" | "media" | "inspector" | "chat">("timeline");
++  useEffect(() => { if (quick) setCompactPanel("timeline"); }, [quick]);
+   const [hasOpenedChat, setHasOpenedChat] = useState(false);
+   const { initialized, initializing, initError, initStatus, retry } =
+     useEditorInitialization();
+@@ -375,11 +381,21 @@ export const EditorInterface: React.FC = () => {
+   useEffect(() => {
+     const root = rootRef.current;
+     if (!phone || !root) return;
+-    const resize = () => { if (root.clientWidth > 0) root.style.setProperty("--phone-preview-height", `${Math.round(root.clientWidth * 9 / 16)}px`); };
++    const resize = () => {
++      if (root.clientWidth <= 0) return;
++      // Jarvis Reel: vertical (9:16) projects get a taller preview so phone footage is not a postage stamp.
++      const { width = 16, height = 9 } = useProjectStore.getState().project.settings ?? {};
++      const portraitProject = height > width;
++      const h = portraitProject ? Math.min(root.clientHeight * 0.42, root.clientWidth * height / width) : root.clientWidth * 9 / 16;
++      root.style.setProperty("--phone-preview-height", `${Math.round(h)}px`);
++    };
+     resize();
+     const observer = new ResizeObserver(resize);
+     observer.observe(root);
+-    return () => observer.disconnect();
++    const unsubscribe = useProjectStore.subscribe((state, prev) => {
++      if (state.project.settings !== prev.project.settings) resize();
++    });
++    return () => { observer.disconnect(); unsubscribe(); };
+   }, [phone, initialized]);
+   const resizeRef = useRef<ResizeTarget | null>(null);
+   const [mediaWidth, setMediaWidth] = useDockSize("mediaWidth");
+@@ -539,7 +555,17 @@ export const EditorInterface: React.FC = () => {
+   const effectiveTimelineVh = timelineMaximized
+     ? COMPACT_TIMELINE_VH
+     : timelineVh;
+-  const gridStyle: React.CSSProperties = compact
++  const gridStyle: React.CSSProperties = phoneLandscape && compactPanel === "timeline"
++    ? {
++        // Phone held sideways: preview on the left, timeline (Quick Edit) on the right.
++        gridTemplateColumns: "minmax(0, 1.15fr) minmax(0, 1fr)",
++        gridTemplateRows: "minmax(0, 1fr)",
++        gridTemplateAreas: "'stage timeline'",
++        // Any panel whose area is not in this template lands in an implicit track; keep those zero-sized.
++        gridAutoRows: 0,
++        gridAutoColumns: 0,
++      }
++    : compact
+     ? {
+         gridTemplateColumns: "minmax(0, 1fr)",
+         gridTemplateRows: phone
+@@ -566,7 +592,7 @@ export const EditorInterface: React.FC = () => {
+       <ProjectLockBanner />
+       <MissingFontsBanner />
+ 
+-      {phone && compactPanel !== "timeline" && <div className="mobile-panel-heading">
++      {phone && !quick && compactPanel !== "timeline" && <div className="mobile-panel-heading">
+         <ShadcnButton variant="ghost" onClick={() => openCompactPanel("timeline")}>Back to timeline</ShadcnButton>
+         <span>{compactPanel === "media" ? "Library" : compactPanel === "chat" ? "AI assist" : "Clip controls"}</span>
+       </div>}
+@@ -702,7 +728,13 @@ export const EditorInterface: React.FC = () => {
+           <div className="flex-1 min-h-0 flex">
+             <div hidden={compact && keyframeEditorOpen} className="flex-1 min-w-0 min-h-0">
+               <PanelErrorBoundary name="Timeline">
+-                <Timeline onOpenMedia={() => openCompactPanel("media")} />
++                {quick ? (
++                  <React.Suspense fallback={<div className="grid h-full place-items-center text-xs text-fg-muted" role="status">Loading Quick Edit…</div>}>
++                    <QuickEdit onFullEditor={() => setQuickPref(false)} />
++                  </React.Suspense>
++                ) : (
++                  <Timeline onOpenMedia={() => openCompactPanel("media")} />
++                )}
+               </PanelErrorBoundary>
+             </div>
+ 
+@@ -742,7 +774,8 @@ export const EditorInterface: React.FC = () => {
+         </footer>
+       )}
+ 
+-      {phone && <React.Suspense fallback={<div style={{ height: 66, flexShrink: 0 }} role="status" aria-label="Loading mobile tools"/>}><MobileEditorTools onPanel={openCompactPanel}/></React.Suspense>}
++      {phone && !quick && <React.Suspense fallback={<div style={{ height: 66, flexShrink: 0 }} role="status" aria-label="Loading mobile tools"/>}><MobileEditorTools onPanel={openCompactPanel}/></React.Suspense>}
++      {phone && !quick && <button type="button" data-testid="quick-edit-return" style={{ position: "fixed", right: 10, bottom: "calc(76px + env(safe-area-inset-bottom, 0px))", zIndex: 40, height: 40, padding: "0 14px", borderRadius: 20, border: "1px solid #2bd49a", background: "#0f1012", color: "#2bd49a", fontWeight: 600, fontSize: 13 }} onClick={() => { setQuickPref(true); setCompactPanel("timeline"); }}>Quick Edit</button>}
+       {compact && !phone && (
+         <nav aria-label="Editor workspace" className="editor-workspace-tabs">
+           {([
 diff --git a/apps/web/src/components/editor/EditorMenuBar.tsx b/apps/web/src/components/editor/EditorMenuBar.tsx
 index dd5f903e..cbd5d295 100644
 --- a/apps/web/src/components/editor/EditorMenuBar.tsx
@@ -452,6 +558,29 @@ index dd5f903e..cbd5d295 100644
        ...(window.openreel?.platform === "desktop"
          ? [
              null,
+diff --git a/apps/web/src/components/editor/Preview.tsx b/apps/web/src/components/editor/Preview.tsx
+index 6a07aa93..e2e82cb8 100644
+--- a/apps/web/src/components/editor/Preview.tsx
++++ b/apps/web/src/components/editor/Preview.tsx
+@@ -8638,12 +8638,18 @@ export const Preview: React.FC = () => {
+     const container = containerRef.current;
+     if (!container) return;
+ 
++    // Jarvis Reel: on phones Quick Edit owns fullscreen (orientation lock + the iPhone fallback).
++    const quickFullscreen = (window as unknown as { __jrQuickFullscreen?: () => void }).__jrQuickFullscreen;
++    if (quickFullscreen && !document.fullscreenElement) { quickFullscreen(); return; }
+     if (!document.fullscreenElement) {
+       setZoomLevel(1);
+       container
+         .requestFullscreen()
+         .then(() => {
+           setIsFullscreen(true);
++          const { width, height } = useProjectStore.getState().project.settings;
++          const orientation = (screen as unknown as { orientation?: { lock?: (o: string) => Promise<void> } }).orientation;
++          if (width > height) void orientation?.lock?.("landscape").catch(() => undefined);
+         })
+         .catch((err) => {
+           console.error("Error entering fullscreen:", err);
 diff --git a/apps/web/src/components/editor/Toolbar.tsx b/apps/web/src/components/editor/Toolbar.tsx
 index 235cb340..9336dc25 100644
 --- a/apps/web/src/components/editor/Toolbar.tsx
@@ -465,6 +594,725 @@ index 235cb340..9336dc25 100644
        </ShadcnButton>} />
        <EditorMenuBar onExport={openExportDialog} onQuickExport={handleQuickExport} onCompress={() => setIsCompressOpen(true)} />
        <div className="workspace-project">
+diff --git a/apps/web/src/components/editor/editor-responsive.css b/apps/web/src/components/editor/editor-responsive.css
+index 6a58ec7d..3fdb6628 100644
+--- a/apps/web/src/components/editor/editor-responsive.css
++++ b/apps/web/src/components/editor/editor-responsive.css
+@@ -79,8 +79,8 @@
+ .editor-touch-move { display: none; }
+ .editor-compact .editor-touch-move { display: grid; position: absolute; left: 50%; top: 0; transform: translateX(-50%); height: 44px; width: 44px; z-index: 25; place-items: center; border-radius: 6px; background: rgba(0, 0, 0, .5); color: white; touch-action: none; }
+ @media (max-height: 500px) {
+-  .editor-compact .editor-workspace { grid-template-rows: minmax(120px, 42%) minmax(0, 1fr) !important; }
+-  .editor-compact[data-compact-panel="media"] .editor-workspace { grid-template-rows: minmax(100px, 35%) 48px minmax(0, 1fr) !important; }
++  .editor-compact:not(.editor-phone) .editor-workspace { grid-template-rows: minmax(120px, 42%) minmax(0, 1fr) !important; }
++  .editor-compact:not(.editor-phone)[data-compact-panel="media"] .editor-workspace { grid-template-rows: minmax(100px, 35%) 48px minmax(0, 1fr) !important; }
+   .editor-compact [data-tour="preview"] > .shrink-0 { display: none; }
+ }
+ 
+diff --git a/apps/web/src/components/editor/mobile/mobile-export.css b/apps/web/src/components/editor/mobile/mobile-export.css
+index e53fd88d..02a43c3c 100644
+--- a/apps/web/src/components/editor/mobile/mobile-export.css
++++ b/apps/web/src/components/editor/mobile/mobile-export.css
+@@ -49,3 +49,7 @@
+   .mobile-export-advanced .export-device-estimate button { min-width: 44px; min-height: 44px; max-width: 100%; height: auto; white-space: normal; overflow-wrap: anywhere; }
+ }
+ @media (max-height:500px) { .mobile-editor-sheet.mobile-export-sheet { --mobile-sheet-top: 52px; } }
++/* Jarvis Reel: the shared Dialog centres itself with the CSS `translate` property (not `transform`) and left:50%,
++   which pushed this bottom sheet half off-screen on phones. Pin it edge to edge. */
++.mobile-editor-sheet, .mobile-editor-sheet.mobile-export-sheet { top: var(--mobile-sheet-top) !important; bottom: 0 !important; left: 0 !important; right: 0 !important; translate: none !important; width: 100% !important; max-width: 100vw !important; box-sizing: border-box; }
++.mobile-export-sheet .mobile-export-content { min-width: 0; }
+diff --git a/apps/web/src/components/editor/mobile/mobile-tools.css b/apps/web/src/components/editor/mobile/mobile-tools.css
+index 8261ba59..6b68b242 100644
+--- a/apps/web/src/components/editor/mobile/mobile-tools.css
++++ b/apps/web/src/components/editor/mobile/mobile-tools.css
+@@ -66,3 +66,4 @@
+ .editor-phone .mobile-panel-heading { display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; height: 40px; padding: 0 12px; border-bottom: 1px solid var(--border); background: var(--bg-1); font-size: 12px; color: var(--fg-muted); }
+ .editor-phone .mobile-panel-heading button { min-width: 0; min-height: 40px; height: 40px; padding: 0; color: var(--accent); font-size: 12px; }
+ .editor-phone[data-platform="android"] .mobile-preview-actions button { width: 44px; min-width: 44px; height: 44px; min-height: 44px; }
++.mobile-editor-sheet { left: 0 !important; right: 0 !important; translate: none !important; max-width: 100vw !important; box-sizing: border-box; }
+diff --git a/apps/web/src/components/editor/quick/QuickEdit.tsx b/apps/web/src/components/editor/quick/QuickEdit.tsx
+new file mode 100644
+index 00000000..a7699003
+--- /dev/null
++++ b/apps/web/src/components/editor/quick/QuickEdit.tsx
+@@ -0,0 +1,570 @@
++/**
++ * Jarvis Reel Quick Edit (Hammer and Pixel Studios).
++ *
++ * A phone-first, portrait editing surface over the same project store and render/export engine as the full editor:
++ * add clips (tap, no drag), split, trim handles, reorder, transitions between clips, a Sound FX lane and a Music lane
++ * with per-clip volume, and export. The timeline scrolls under a fixed centre playhead (scroll = scrub).
++ */
++import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
++import { createPortal } from "react-dom";
++import type { Clip, MediaItem, Track, TransitionType } from "@openreel/core";
++import { getDefaultTransitionParams } from "@openreel/core";
++import { buildTransitionAtCut } from "@openreel/core/video/transition-presets";
++import { useProjectStore } from "../../../stores/project-store";
++import { useTimelineStore } from "../../../stores/timeline-store";
++import { useUIStore } from "../../../stores/ui-store";
++import { toast } from "../../../stores/notification-store";
++import "./quick-edit.css";
++
++export const QUICK_EDIT_KEY = "jarvis-reel-quick-edit";
++export function readQuickEditPreference(): boolean {
++  try { return localStorage.getItem(QUICK_EDIT_KEY) !== "off"; } catch { return true; }
++}
++export function writeQuickEditPreference(on: boolean) {
++  try { localStorage.setItem(QUICK_EDIT_KEY, on ? "on" : "off"); } catch { /* preference only */ }
++  window.dispatchEvent(new CustomEvent("jarvis-reel:quick-edit", { detail: on }));
++}
++export function useQuickEditPreference(): [boolean, (on: boolean) => void] {
++  const [on, setOn] = useState(readQuickEditPreference);
++  useEffect(() => {
++    const listener = (event: Event) => setOn(Boolean((event as CustomEvent<boolean>).detail));
++    window.addEventListener("jarvis-reel:quick-edit", listener);
++    return () => window.removeEventListener("jarvis-reel:quick-edit", listener);
++  }, []);
++  return [on, writeQuickEditPreference];
++}
++
++const SFX_NAME = "Sound FX";
++const MUSIC_NAME = "Music";
++const MIN_CLIP = 0.2;
++const EPS = 0.002;
++
++export const QUICK_TRANSITIONS: ReadonlyArray<{ type: TransitionType | null; label: string; glyph: string }> = [
++  { type: null, label: "None", glyph: "∅" },
++  { type: "crossfade", label: "Crossfade", glyph: "◐" },
++  { type: "slide", label: "Slide", glyph: "⇢" },
++  { type: "zoom", label: "Zoom", glyph: "⊕" },
++  { type: "whipPan", label: "Whip", glyph: "≫" },
++  { type: "push", label: "Push", glyph: "⇥" },
++  { type: "dipToBlack", label: "Dip black", glyph: "●" },
++  { type: "flash", label: "Flash", glyph: "✦" },
++  { type: "spin", label: "Spin", glyph: "↻" },
++];
++const DURATIONS = [0.3, 0.5, 1];
++
++type Lane = "video" | "sfx" | "music";
++interface Selected { id: string; lane: Lane }
++
++const store = () => useProjectStore.getState();
++
++function fmt(t: number) {
++  const s = Math.max(0, t);
++  const m = Math.floor(s / 60);
++  return `${m}:${(s % 60).toFixed(1).padStart(4, "0")}`;
++}
++
++function sorted(track: Track | undefined): Clip[] {
++  return track ? [...track.clips].sort((a, b) => a.startTime - b.startTime) : [];
++}
++
++/** The lanes Quick Edit works on: the main video track, plus audio tracks named "Sound FX" and "Music". */
++function findLanes(tracks: readonly Track[]) {
++  const videos = tracks.filter((t) => t.type === "video");
++  const main = videos.find((t) => /main/i.test(t.name)) ?? videos.find((t) => t.clips.length > 0) ?? videos[videos.length - 1];
++  const sfx = tracks.find((t) => t.type === "audio" && t.name === SFX_NAME);
++  const music = tracks.find((t) => t.type === "audio" && t.name === MUSIC_NAME);
++  return { main, sfx, music };
++}
++
++async function ensureAudioTrack(name: string): Promise<Track | undefined> {
++  const existing = store().project.timeline.tracks.find((t) => t.type === "audio" && t.name === name);
++  if (existing) return existing;
++  await store().addTrack("audio", undefined, { name });
++  return store().project.timeline.tracks.find((t) => t.type === "audio" && t.name === name);
++}
++
++async function ensureMainTrack(): Promise<Track | undefined> {
++  const lanes = findLanes(store().project.timeline.tracks);
++  if (lanes.main) return lanes.main;
++  await store().addTrack("video", undefined, { name: "Main" });
++  return findLanes(store().project.timeline.tracks).main;
++}
++
++/** Import files and return the new media items (in pick order). */
++async function importFiles(files: File[], onStage?: (s: string) => void): Promise<MediaItem[]> {
++  const out: MediaItem[] = [];
++  for (const file of files) {
++    const before = new Set(store().project.mediaLibrary.items.map((m) => m.id));
++    onStage?.(`Importing ${file.name}…`);
++    const result = await store().importMedia(file);
++    if (!result.success) { toast.error("Import failed", result.error?.message ?? file.name); continue; }
++    const added = store().project.mediaLibrary.items.find((m) => !before.has(m.id));
++    if (added) out.push(added);
++  }
++  return out;
++}
++
++/** Keep the main lane gap-free, in order: clip N starts where clip N-1 ends. */
++async function repackMain() {
++  const main = findLanes(store().project.timeline.tracks).main;
++  if (!main) return;
++  let t = 0;
++  const moves: Array<{ clipId: string; startTime: number; trackId: string }> = [];
++  for (const clip of sorted(main)) {
++    if (Math.abs(clip.startTime - t) > EPS) moves.push({ clipId: clip.id, startTime: t, trackId: main.id });
++    t += clip.duration;
++  }
++  if (moves.length) await store().moveClips(moves);
++}
++
++function endOf(track: Track | undefined) {
++  return sorted(track).reduce((end, c) => Math.max(end, c.startTime + c.duration), 0);
++}
++
++
++type FsMode = null | "native" | "pseudo";
++type OrientationLock = { lock?: (o: string) => Promise<void>; unlock?: () => void };
++
++/**
++ * Fullscreen preview. Android Chrome: Fullscreen API on the stage + screen.orientation.lock("landscape") for a wide
++ * project. iPhone Safari has no element fullscreen (only for <video>), so the stage becomes a fixed full-viewport
++ * layer instead, rotated 90° while the phone is upright and the project is wide; turning the phone sideways
++ * (manifest orientation "any") shows it full-width without rotation.
++ */
++async function enterFullscreen(stage: HTMLElement, wide: boolean): Promise<FsMode> {
++  const orientation = (screen as unknown as { orientation?: OrientationLock }).orientation;
++  if (typeof stage.requestFullscreen === "function" && document.fullscreenEnabled) {
++    try {
++      await stage.requestFullscreen({ navigationUI: "hide" });
++      if (wide) await orientation?.lock?.("landscape").catch(() => undefined);
++      return "native";
++    } catch { /* fall through to the CSS layer */ }
++  }
++  stage.classList.add("jr-pseudo-fs");
++  return "pseudo";
++}
++function exitFullscreen(stage: HTMLElement | null, mode: FsMode) {
++  const orientation = (screen as unknown as { orientation?: OrientationLock }).orientation;
++  try { orientation?.unlock?.(); } catch { /* not supported */ }
++  if (mode === "native" && document.fullscreenElement) void document.exitFullscreen().catch(() => undefined);
++  stage?.classList.remove("jr-pseudo-fs", "jr-pseudo-fs-rotate");
++}
++
++export const QuickEdit: React.FC<{ onFullEditor: () => void }> = ({ onFullEditor }) => {
++  const tracks = useProjectStore((s) => s.project.timeline.tracks);
++  const mediaItems = useProjectStore((s) => s.project.mediaLibrary.items);
++  const duration = useProjectStore((s) => s.project.timeline.duration);
++  const playhead = useTimelineStore((s) => s.playheadPosition);
++  const playing = useTimelineStore((s) => s.playbackState === "playing");
++  const [pps, setPps] = useState(56);
++  const [selected, setSelected] = useState<Selected | null>(null);
++  const [busy, setBusy] = useState<string | null>(null);
++  const [fsMode, setFsMode] = useState<FsMode>(null);
++  const projectW = useProjectStore((s) => s.project.settings.width);
++  const projectH = useProjectStore((s) => s.project.settings.height);
++  const wide = projectW > projectH;
++  const stageEl = () => document.querySelector<HTMLElement>(".editor-stage");
++  const goFullscreen = async () => {
++    const stage = stageEl();
++    if (!stage) return;
++    const mode = await enterFullscreen(stage, wide);
++    if (mode === "pseudo") {
++      const rotate = () => stage.classList.toggle("jr-pseudo-fs-rotate", wide && window.innerHeight > window.innerWidth);
++      rotate();
++      window.addEventListener("resize", rotate);
++      pseudoCleanup.current = () => window.removeEventListener("resize", rotate);
++    }
++    setFsMode(mode);
++  };
++  const leaveFullscreen = () => {
++    pseudoCleanup.current?.();
++    pseudoCleanup.current = null;
++    exitFullscreen(stageEl(), fsMode);
++    setFsMode(null);
++  };
++  const pseudoCleanup = useRef<null | (() => void)>(null);
++  useEffect(() => {
++    const onChange = () => { if (!document.fullscreenElement && fsMode === "native") { exitFullscreen(stageEl(), null); setFsMode(null); } };
++    document.addEventListener("fullscreenchange", onChange);
++    return () => document.removeEventListener("fullscreenchange", onChange);
++  }, [fsMode]);
++  useEffect(() => () => { pseudoCleanup.current?.(); exitFullscreen(stageEl(), null); }, []);
++  const goFullscreenRef = useRef<() => void>(() => undefined);
++  goFullscreenRef.current = () => void goFullscreen();
++  useEffect(() => {
++    const w = window as unknown as { __jrQuickFullscreen?: () => void };
++    w.__jrQuickFullscreen = () => goFullscreenRef.current();
++    return () => { delete w.__jrQuickFullscreen; };
++  }, []);
++  const [sheet, setSheet] = useState<null | { kind: "transition"; aId: string; bId: string }>(null);
++  const [trimPreview, setTrimPreview] = useState<null | { id: string; dl: number; dr: number; dx: number }>(null);
++  const scroller = useRef<HTMLDivElement>(null);
++  const [viewport, setViewport] = useState(390);
++  const syncingScroll = useRef(false);
++  const videoInput = useRef<HTMLInputElement>(null);
++  const sfxInput = useRef<HTMLInputElement>(null);
++  const musicInput = useRef<HTMLInputElement>(null);
++
++  const lanes = useMemo(() => findLanes(tracks), [tracks]);
++  const mainClips = useMemo(() => sorted(lanes.main), [lanes.main]);
++  const sfxClips = useMemo(() => sorted(lanes.sfx), [lanes.sfx]);
++  const musicClips = useMemo(() => sorted(lanes.music), [lanes.music]);
++  const media = useMemo(() => new Map(mediaItems.map((m) => [m.id, m])), [mediaItems]);
++  const placedMediaIds = useMemo(() => new Set(tracks.flatMap((t) => t.clips.map((c) => c.mediaId))), [tracks]);
++  const unplacedVisual = useMemo(() => mediaItems.filter((m) => (m.type === "video" || m.type === "image") && !placedMediaIds.has(m.id) && !m.isPlaceholder), [mediaItems, placedMediaIds]);
++  const allClips = useMemo(() => [...mainClips, ...sfxClips, ...musicClips], [mainClips, sfxClips, musicClips]);
++  const selectedClip = selected ? allClips.find((c) => c.id === selected.id) ?? null : null;
++  useEffect(() => { if (selected && !selectedClip) setSelected(null); }, [selected, selectedClip]);
++
++  // ---- scroll <-> playhead ------------------------------------------------------------------------------------
++  useEffect(() => {
++    const el = scroller.current;
++    if (!el) return;
++    const ro = new ResizeObserver(() => setViewport(el.clientWidth || 390));
++    ro.observe(el);
++    return () => ro.disconnect();
++  }, []);
++  useEffect(() => {
++    const el = scroller.current;
++    if (!el) return;
++    const target = playhead * pps;
++    if (Math.abs(el.scrollLeft - target) > 1) {
++      syncingScroll.current = true;
++      el.scrollLeft = target;
++      requestAnimationFrame(() => { syncingScroll.current = false; });
++    }
++  }, [playhead, pps]);
++  const onScroll = useCallback(() => {
++    const el = scroller.current;
++    if (!el || syncingScroll.current) return;
++    const tl = useTimelineStore.getState();
++    if (tl.playbackState === "playing") tl.pause();
++    tl.setPlayheadPosition(Math.min(el.scrollLeft / pps, Math.max(0, duration)));
++  }, [pps, duration]);
++
++  const run = useCallback(async (label: string, fn: () => Promise<void>) => {
++    if (busy) return;
++    setBusy(label);
++    try { await fn(); } catch (e) { toast.error(label, e instanceof Error ? e.message : String(e)); } finally { setBusy(null); }
++  }, [busy]);
++
++  // ---- actions -------------------------------------------------------------------------------------------------
++  const appendVisual = useCallback(async (items: MediaItem[]) => {
++    const main = await ensureMainTrack();
++    if (!main) throw new Error("No video track");
++    let t = endOf(findLanes(store().project.timeline.tracks).main);
++    for (const item of items) {
++      if (item.type === "audio") continue;
++      const before = new Set(findLanes(store().project.timeline.tracks).main?.clips.map((c) => c.id));
++      const r = await store().addClip(main.id, item.id, t);
++      if (!r.success) { toast.error("Could not add clip", r.error?.message ?? item.name); continue; }
++      const added = findLanes(store().project.timeline.tracks).main?.clips.find((c) => !before.has(c.id));
++      t = added ? added.startTime + added.duration : t + (item.metadata?.duration || 3);
++    }
++    await repackMain();
++  }, []);
++
++  const onPickVideo = (files: FileList | null) => {
++    const list = files ? [...files] : [];
++    if (!list.length) return;
++    void run("Adding clips", async () => {
++      const items = await importFiles(list, setBusy);
++      await appendVisual(items);
++      if (items.length) toast.success(`Added ${items.length} clip${items.length > 1 ? "s" : ""}`);
++    });
++  };
++  const onPickAudio = (lane: "sfx" | "music", files: FileList | null) => {
++    const list = files ? [...files] : [];
++    if (!list.length) return;
++    void run(lane === "sfx" ? "Adding sound" : "Adding music", async () => {
++      const track = await ensureAudioTrack(lane === "sfx" ? SFX_NAME : MUSIC_NAME);
++      if (!track) throw new Error("Could not create the audio lane");
++      const items = await importFiles(list, setBusy);
++      let t = lane === "sfx" ? useTimelineStore.getState().playheadPosition : endOf(findLanes(store().project.timeline.tracks).music);
++      for (const item of items) {
++        const before = new Set(store().getTrack(track.id)?.clips.map((c) => c.id));
++        const r = await store().addClip(track.id, item.id, t);
++        if (!r.success) { toast.error("Could not add audio", r.error?.message ?? item.name); continue; }
++        const added = store().getTrack(track.id)?.clips.find((c) => !before.has(c.id));
++        if (added) {
++          // Music bed: trim to the video length so it does not run on after the last clip.
++          const videoEnd = endOf(findLanes(store().project.timeline.tracks).main);
++          if (lane === "music" && videoEnd > 0 && added.startTime + added.duration > videoEnd + EPS && videoEnd - added.startTime > MIN_CLIP) {
++            await store().trimClip(added.id, added.inPoint, added.inPoint + (videoEnd - added.startTime));
++          }
++          if (lane === "music") await store().executeAction({ id: crypto.randomUUID(), timestamp: Date.now(), type: "audio/setVolume", params: { clipId: added.id, volume: 0.6 } } as never);
++          setSelected({ id: added.id, lane });
++          t = added.startTime + added.duration;
++        }
++      }
++    });
++  };
++
++  const clipAtPlayhead = (list: Clip[]) => list.find((c) => playhead > c.startTime + EPS && playhead < c.startTime + c.duration - EPS);
++  const split = () => void run("Split", async () => {
++    const target = selectedClip && playhead > selectedClip.startTime + EPS && playhead < selectedClip.startTime + selectedClip.duration - EPS
++      ? selectedClip : clipAtPlayhead(mainClips) ?? clipAtPlayhead(sfxClips) ?? clipAtPlayhead(musicClips);
++    if (!target) { toast.error("Nothing to split", "Scroll so the white line is over a clip."); return; }
++    const r = await store().splitClip(target.id, playhead);
++    if (!r.success) throw new Error(r.error?.message ?? "Split failed");
++    toast.success("Split");
++  });
++  const remove = () => void run("Delete", async () => {
++    if (!selectedClip || !selected) return;
++    await store().removeClip(selectedClip.id);
++    if (selected.lane === "video") await repackMain();
++    setSelected(null);
++  });
++  const moveBy = (dir: -1 | 1) => void run("Move", async () => {
++    if (!selectedClip || selected?.lane !== "video") return;
++    const i = mainClips.findIndex((c) => c.id === selectedClip.id);
++    const j = i + dir;
++    if (i < 0 || j < 0 || j >= mainClips.length) return;
++    const order = [...mainClips];
++    [order[i], order[j]] = [order[j]!, order[i]!];
++    // Transitions are tied to the old neighbours; drop them so nothing dangles.
++    for (const tr of lanes.main?.transitions ?? []) await store().removeClipTransition(tr.id);
++    let t = 0;
++    const moves = order.map((c) => { const m = { clipId: c.id, startTime: t, trackId: lanes.main!.id }; t += c.duration; return m; });
++    // Park everything after the end first so the batch never overlaps itself.
++    const far = endOf(lanes.main) + 10;
++    await store().moveClips(order.map((c, k) => ({ clipId: c.id, startTime: far + k * 1000, trackId: lanes.main!.id })));
++    await store().moveClips(moves);
++  });
++  const moveAudioToPlayhead = () => void run("Move", async () => {
++    if (!selectedClip || !selected || selected.lane === "video") return;
++    await store().moveClip(selectedClip.id, playhead);
++  });
++  const setVolume = (clipId: string, volume: number) => {
++    void store().executeAction({ id: crypto.randomUUID(), timestamp: Date.now(), type: "audio/setVolume", params: { clipId, volume } } as never);
++  };
++
++  const transitionBetween = (aId: string, bId: string) => lanes.main?.transitions.find((t) => t.clipAId === aId && t.clipBId === bId);
++  const openTransitionSheet = () => {
++    if (mainClips.length < 2) { toast.error("Add another clip first", "Transitions go between two clips."); return; }
++    // The cut nearest the playhead (or after the selected clip).
++    let idx = 0;
++    if (selected?.lane === "video") idx = Math.max(0, Math.min(mainClips.length - 2, mainClips.findIndex((c) => c.id === selected.id)));
++    else {
++      let best = Infinity;
++      for (let k = 0; k < mainClips.length - 1; k++) {
++        const cut = mainClips[k]!.startTime + mainClips[k]!.duration;
++        if (Math.abs(cut - playhead) < best) { best = Math.abs(cut - playhead); idx = k; }
++      }
++    }
++    setSheet({ kind: "transition", aId: mainClips[idx]!.id, bId: mainClips[idx + 1]!.id });
++  };
++  const applyTransition = (aId: string, bId: string, type: TransitionType | null, dur: number) => void run("Transition", async () => {
++    const existing = transitionBetween(aId, bId);
++    if (existing) await store().removeClipTransition(existing.id);
++    if (type) {
++      const a = store().getClip(aId), b = store().getClip(bId);
++      if (!a || !b) return;
++      const tr = buildTransitionAtCut({ type, duration: dur, params: getDefaultTransitionParams(type) as Record<string, unknown> }, a, b, `transition-${crypto.randomUUID()}`);
++      const saved = await store().addClipTransition(tr);
++      if (!saved) throw new Error("Could not save the transition.");
++      toast.success(`${QUICK_TRANSITIONS.find((q) => q.type === type)?.label ?? type} added`);
++    }
++    setSheet(null);
++  });
++
++  // ---- trim handles ------------------------------------------------------------------------------------------
++  const startTrim = (clip: Clip, side: "l" | "r" | "move", lane: Lane) => (event: React.PointerEvent) => {
++    event.stopPropagation();
++    event.preventDefault();
++    const el = event.currentTarget as HTMLElement;
++    el.setPointerCapture(event.pointerId);
++    const x0 = event.clientX;
++    const mediaDur = media.get(clip.mediaId)?.type === "image" ? Infinity : (media.get(clip.mediaId)?.metadata?.duration ?? Infinity);
++    const speed = clip.speed ?? 1;
++    const calc = (x: number) => {
++      const d = (x - x0) / pps;
++      if (side === "l") {
++        const dl = Math.max(-clip.inPoint / speed, Math.min(d, clip.duration - MIN_CLIP));
++        return { dl, dr: 0, dx: 0 };
++      }
++      if (side === "r") {
++        const maxGrow = Number.isFinite(mediaDur) ? (mediaDur - clip.outPoint) / speed : 60;
++        const dr = Math.max(-(clip.duration - MIN_CLIP), Math.min(d, maxGrow));
++        return { dl: 0, dr, dx: 0 };
++      }
++      return { dl: 0, dr: 0, dx: Math.max(-clip.startTime, d) };
++    };
++    const move = (e: PointerEvent) => setTrimPreview({ id: clip.id, ...calc(e.clientX) });
++    const up = (e: PointerEvent) => {
++      el.removeEventListener("pointermove", move);
++      el.removeEventListener("pointerup", up);
++      el.removeEventListener("pointercancel", up);
++      const { dl, dr, dx } = calc(e.clientX);
++      setTrimPreview(null);
++      if (Math.abs(dl) < 0.01 && Math.abs(dr) < 0.01 && Math.abs(dx) < 0.01) return;
++      void run(side === "move" ? "Move" : "Trim", async () => {
++        if (side === "move") { await store().moveClip(clip.id, clip.startTime + dx); return; }
++        const inPoint = clip.inPoint + dl * speed;
++        const outPoint = clip.outPoint + dr * speed;
++        const r = await store().trimClip(clip.id, inPoint, outPoint);
++        if (!r.success) throw new Error(r.error?.message ?? "Trim failed");
++        if (lane === "video") await repackMain();
++        else if (side === "l") await store().moveClip(clip.id, clip.startTime + dl);
++      });
++    };
++    el.addEventListener("pointermove", move);
++    el.addEventListener("pointerup", up);
++    el.addEventListener("pointercancel", up);
++  };
++
++  // ---- rendering -----------------------------------------------------------------------------------------------
++  const pad = viewport / 2;
++  const contentWidth = Math.max(duration, 1) * pps + viewport;
++  const renderClip = (clip: Clip, lane: Lane) => {
++    const item = media.get(clip.mediaId);
++    const isSel = selected?.id === clip.id;
++    const tp = trimPreview?.id === clip.id ? trimPreview : null;
++    const left = (clip.startTime + (tp ? tp.dl + tp.dx : 0)) * pps;
++    const width = Math.max(8, (clip.duration - (tp ? tp.dl - tp.dr : 0)) * pps);
++    const thumb = lane === "video" ? item?.thumbnailUrl : null;
++    return (
++      <div key={clip.id} role="button" tabIndex={0} aria-label={`${lane === "video" ? "Clip" : lane === "sfx" ? "Sound" : "Music"} ${item?.name ?? ""}`}
++        data-testid={`qe-clip-${lane}`} data-clip-id={clip.id} aria-pressed={isSel}
++        className={`qe-clip qe-clip-${lane} ${isSel ? "is-selected" : ""}`}
++        style={{ left, width, backgroundImage: thumb ? `url(${thumb})` : undefined }}
++        onClick={(e) => { e.stopPropagation(); setSelected(isSel ? null : { id: clip.id, lane }); }}
++        onPointerDown={isSel && lane !== "video" ? startTrim(clip, "move", lane) : undefined}>
++        <span className="qe-clip-label">{lane === "video" ? fmt(clip.duration) : `${item?.name ?? "audio"} · ${Math.round((clip.volume ?? 1) * 100)}%`}</span>
++        {isSel && <>
++          <span className="qe-handle qe-handle-l" aria-label="Trim start" role="slider" aria-valuenow={clip.inPoint} onPointerDown={startTrim(clip, "l", lane)} />
++          <span className="qe-handle qe-handle-r" aria-label="Trim end" role="slider" aria-valuenow={clip.outPoint} onPointerDown={startTrim(clip, "r", lane)} />
++        </>}
++      </div>
++    );
++  };
++
++  const selectedVolume = selectedClip?.volume ?? 1;
++  const selMedia = selectedClip ? media.get(selectedClip.mediaId) : undefined;
++  const sheetTransition = sheet ? transitionBetween(sheet.aId, sheet.bId) : undefined;
++  const [sheetDur, setSheetDur] = useState(0.5);
++
++  return (
++    <div className="qe" data-testid="quick-edit">
++      <div className="qe-topbar">
++        <span className="qe-time" data-testid="qe-time">{fmt(playhead)} <em>/ {fmt(duration)}</em></span>
++        <div className="qe-topbar-actions">
++          <button type="button" aria-label="Zoom out" onClick={() => setPps((p) => Math.max(12, p / 1.5))}>−</button>
++          <button type="button" aria-label="Zoom in" onClick={() => setPps((p) => Math.min(400, p * 1.5))}>+</button>
++          <button type="button" aria-label="Fullscreen preview" data-testid="qe-fullscreen" onClick={() => void goFullscreen()}>⛶</button>
++          <button type="button" className="qe-full" aria-label="Open the full editor" onClick={onFullEditor}>Pro</button>
++        </div>
++      </div>
++
++      {busy && <div className="qe-busy" role="status">{busy}</div>}
++
++      <div className="qe-timeline-wrap">
++        <div className="qe-lane-labels" aria-hidden>
++          <span>Clips</span><span>FX</span><span>Music</span>
++        </div>
++        <div ref={scroller} className="qe-scroller" data-testid="qe-scroller" onScroll={onScroll} onClick={() => setSelected(null)}>
++          <div className="qe-content" style={{ width: contentWidth, paddingLeft: pad, paddingRight: pad }}>
++            <div className="qe-ruler" style={{ width: Math.max(duration, 1) * pps }}>
++              {Array.from({ length: Math.ceil(Math.max(duration, 1)) + 1 }, (_, s) => (pps >= 30 || s % 2 === 0) && <span key={s} style={{ left: s * pps }}>{s}s</span>)}
++            </div>
++            <div className="qe-lane qe-lane-video">
++              {mainClips.length === 0 && (
++                <button type="button" className="qe-empty" style={{ left: 0 }} onClick={(e) => { e.stopPropagation(); videoInput.current?.click(); }}>＋ Add clips</button>
++              )}
++              {mainClips.map((c) => renderClip(c, "video"))}
++              {mainClips.slice(0, -1).map((a, k) => {
++                const b = mainClips[k + 1]!;
++                const tr = transitionBetween(a.id, b.id);
++                return (
++                  <button key={`cut-${a.id}`} type="button" data-testid="qe-cut" aria-label={tr ? `Transition: ${tr.type}` : "Add transition"}
++                    className={`qe-cut ${tr ? "has-transition" : ""}`} style={{ left: (a.startTime + a.duration) * pps }}
++                    onClick={(e) => { e.stopPropagation(); setSheet({ kind: "transition", aId: a.id, bId: b.id }); }}>
++                    {tr ? QUICK_TRANSITIONS.find((q) => q.type === tr.type)?.glyph ?? "⇄" : "+"}
++                  </button>
++                );
++              })}
++            </div>
++            <div className="qe-lane qe-lane-sfx">{sfxClips.map((c) => renderClip(c, "sfx"))}</div>
++            <div className="qe-lane qe-lane-music">{musicClips.map((c) => renderClip(c, "music"))}</div>
++          </div>
++        </div>
++        <div className="qe-playhead" aria-hidden />
++      </div>
++
++      {unplacedVisual.length > 0 && mainClips.length === 0 && (
++        <button type="button" className="qe-use-picked" onClick={() => void run("Adding clips", () => appendVisual(unplacedVisual))}>
++          Put the {unplacedVisual.length} clip{unplacedVisual.length > 1 ? "s" : ""} you picked on the timeline
++        </button>
++      )}
++
++      {selectedClip && selected && (
++        <div className="qe-selbar" data-testid="qe-selbar">
++          <span className="qe-selname">{selMedia?.name ?? "Clip"}</span>
++          {(selected.lane !== "video" || selMedia?.type === "video") && (
++            <label className="qe-volume">
++              <span>Vol</span>
++              <input type="range" min={0} max={2} step={0.05} aria-label="Clip volume" data-testid="qe-volume"
++                defaultValue={selectedVolume} key={`${selectedClip.id}-${selectedVolume}`}
++                onChange={(e) => setVolume(selectedClip.id, Number(e.currentTarget.value))} />
++              <b>{Math.round(selectedVolume * 100)}%</b>
++            </label>
++          )}
++          <div className="qe-selbtns">
++            {selected.lane === "video" ? <>
++              <button type="button" aria-label="Move clip earlier" onClick={() => moveBy(-1)}>◀</button>
++              <button type="button" aria-label="Move clip later" onClick={() => moveBy(1)}>▶</button>
++            </> : <button type="button" onClick={moveAudioToPlayhead}>To line</button>}
++            <button type="button" className="qe-danger" onClick={remove}>Delete</button>
++          </div>
++        </div>
++      )}
++
++      <nav className="qe-toolbar" aria-label="Quick edit tools">
++        <button type="button" onClick={() => videoInput.current?.click()}><i>＋</i><span>Add clips</span></button>
++        <button type="button" onClick={split}><i>✂</i><span>Split</span></button>
++        <button type="button" onClick={openTransitionSheet}><i>⇄</i><span>Transition</span></button>
++        <button type="button" onClick={() => sfxInput.current?.click()}><i>♪</i><span>Sound FX</span></button>
++        <button type="button" onClick={() => musicInput.current?.click()}><i>♫</i><span>Music</span></button>
++        <button type="button" className="qe-export" onClick={() => {
++          if (useUIStore.getState().exportState.isExporting) return;
++          useTimelineStore.getState().pause();
++          useUIStore.getState().openModal("export");
++        }}><i>⤓</i><span>Export</span></button>
++      </nav>
++
++      <input ref={videoInput} type="file" accept="video/*,image/*" multiple hidden data-testid="qe-input-video" onChange={(e) => { onPickVideo(e.currentTarget.files); e.currentTarget.value = ""; }} />
++      <input ref={sfxInput} type="file" accept="audio/*,.mp3,.m4a,.wav,.aac,.ogg" multiple hidden data-testid="qe-input-sfx" onChange={(e) => { onPickAudio("sfx", e.currentTarget.files); e.currentTarget.value = ""; }} />
++      <input ref={musicInput} type="file" accept="audio/*,.mp3,.m4a,.wav,.aac,.ogg" hidden data-testid="qe-input-music" onChange={(e) => { onPickAudio("music", e.currentTarget.files); e.currentTarget.value = ""; }} />
++
++      {fsMode && stageEl() && createPortal(
++        <div className="jr-fs-controls" data-testid="qe-fs-controls">
++          <button type="button" aria-label={playing ? "Pause" : "Play"} onClick={() => useTimelineStore.getState().togglePlayback()}>{playing ? "❚❚" : "▶"}</button>
++          <span>{fmt(playhead)} / {fmt(duration)}</span>
++          <button type="button" aria-label="Exit fullscreen" onClick={leaveFullscreen}>✕</button>
++        </div>,
++        stageEl()!,
++      )}
++
++      {sheet && (
++        <div className="qe-sheet-scrim" onClick={() => setSheet(null)}>
++          <div className="qe-sheet" role="dialog" aria-label="Transition" onClick={(e) => e.stopPropagation()}>
++            <div className="qe-sheet-head"><b>Transition</b><button type="button" onClick={() => setSheet(null)}>Done</button></div>
++            <div className="qe-durs">
++              {DURATIONS.map((d) => <button key={d} type="button" aria-pressed={sheetDur === d} onClick={() => setSheetDur(d)}>{d}s</button>)}
++            </div>
++            <div className="qe-trans-grid">
++              {QUICK_TRANSITIONS.map((q) => (
++                <button key={q.label} type="button" aria-pressed={(sheetTransition?.type ?? null) === q.type}
++                  onClick={() => applyTransition(sheet.aId, sheet.bId, q.type, sheetDur)}>
++                  <i>{q.glyph}</i><span>{q.label}</span>
++                </button>
++              ))}
++            </div>
++          </div>
++        </div>
++      )}
++    </div>
++  );
++};
++
++export default QuickEdit;
+diff --git a/apps/web/src/components/editor/quick/quick-edit.css b/apps/web/src/components/editor/quick/quick-edit.css
+new file mode 100644
+index 00000000..888abd74
+--- /dev/null
++++ b/apps/web/src/components/editor/quick/quick-edit.css
+@@ -0,0 +1,101 @@
++/* Jarvis Reel Quick Edit: phone-first portrait layout. Big tap targets (>= 44px), one bottom toolbar. */
++.qe { display: flex; flex-direction: column; height: 100%; min-height: 0; background: #0f1012; color: #e8e9ec; font: 14px -apple-system, "SF Pro Text", Inter, Roboto, system-ui, sans-serif; position: relative; user-select: none; -webkit-user-select: none; }
++.qe button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; }
++.qe-topbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; height: 48px; padding: 0 10px; flex-shrink: 0; border-bottom: 1px solid #22242a; }
++.qe-time { font: 600 15px ui-monospace, "SF Mono", Menlo, monospace; white-space: nowrap; }
++.qe-time em { font-style: normal; color: #8b8e96; font-weight: 400; }
++.qe-topbar-actions { display: flex; align-items: center; gap: 6px; }
++.qe-topbar-actions > button { min-width: 44px; height: 40px; border-radius: 10px; background: #1f2126; font-size: 18px; }
++.qe-topbar-actions > .qe-play { background: #2bd49a; color: #062a1d; font-size: 15px; font-weight: 700; }
++.qe-topbar-actions > .qe-full { font-size: 12px; padding: 0 10px; color: #a1a4ac; }
++.qe-busy { position: absolute; top: 52px; left: 50%; transform: translateX(-50%); z-index: 30; padding: 8px 14px; border-radius: 18px; background: rgb(43 212 154 / .95); color: #062a1d; font-weight: 600; font-size: 13px; max-width: 90%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
++
++.qe-timeline-wrap { position: relative; flex: 1; min-height: 196px; display: flex; }
++.qe-lane-labels { position: absolute; left: 0; top: 24px; z-index: 6; display: flex; flex-direction: column; pointer-events: none; }
++.qe-lane-labels > span { height: 64px; display: flex; align-items: flex-start; padding: 2px 6px; font-size: 10px; text-transform: uppercase; letter-spacing: .06em; color: #6f727a; }
++.qe-lane-labels > span:nth-child(n+2) { height: 52px; }
++.qe-scroller { flex: 1; overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; scrollbar-width: none; touch-action: pan-x; }
++.qe-scroller::-webkit-scrollbar { display: none; }
++.qe-content { position: relative; box-sizing: border-box; height: 100%; }
++.qe-ruler { position: relative; height: 22px; border-bottom: 1px solid #22242a; margin-bottom: 4px; }
++.qe-ruler > span { position: absolute; top: 4px; transform: translateX(-50%); font: 10px ui-monospace, Menlo, monospace; color: #6f727a; }
++.qe-lane { position: relative; height: 60px; margin-bottom: 4px; }
++.qe-lane-sfx, .qe-lane-music { height: 48px; background: repeating-linear-gradient(90deg, transparent 0 22px, #15161a 22px 24px); border-radius: 6px; }
++.qe-clip { position: absolute; top: 0; bottom: 0; box-sizing: border-box; border-radius: 8px; overflow: visible; background: #2a2c31 center / auto 100% repeat-x; border: 2px solid transparent; touch-action: pan-x; }
++.qe-clip-video { border-color: #1a1b1f; }
++.qe-clip-sfx { background: linear-gradient(180deg, #f59e0b, #b45309); }
++.qe-clip-music { background: linear-gradient(180deg, #8b5cf6, #5b21b6); }
++.qe-clip.is-selected { border-color: #fff; box-shadow: 0 0 0 2px #2bd49a; z-index: 4; }
++.qe-clip-sfx.is-selected, .qe-clip-music.is-selected { touch-action: none; }
++.qe-clip-label { position: absolute; left: 6px; bottom: 3px; right: 6px; font-size: 11px; font-weight: 600; color: #fff; text-shadow: 0 1px 2px #000; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
++.qe-handle { position: absolute; top: -2px; bottom: -2px; width: 22px; background: #fff; touch-action: none; z-index: 5; display: flex; align-items: center; justify-content: center; }
++.qe-handle::after { content: ""; width: 3px; height: 22px; border-radius: 2px; background: #0f1012; }
++.qe-handle-l { left: -14px; border-radius: 8px 0 0 8px; }
++.qe-handle-r { right: -14px; border-radius: 0 8px 8px 0; }
++.qe-cut { position: absolute; top: 14px; width: 32px; height: 32px; margin-left: -16px; border-radius: 50%; background: #fff !important; color: #0f1012 !important; font-weight: 800 !important; font-size: 16px !important; z-index: 6; box-shadow: 0 2px 6px rgb(0 0 0 / .5); }
++.qe-cut.has-transition { background: #2bd49a !important; color: #062a1d !important; }
++.qe-empty { position: absolute; top: 0; height: 60px; padding: 0 18px; border-radius: 10px; background: #2bd49a !important; color: #062a1d !important; font-weight: 700 !important; white-space: nowrap; }
++.qe-playhead { position: absolute; top: 0; bottom: 0; left: 50%; width: 2px; margin-left: -1px; background: #fff; pointer-events: none; z-index: 10; box-shadow: 0 0 4px rgb(0 0 0 / .6); }
++.qe-playhead::before { content: ""; position: absolute; top: 0; left: -5px; border: 6px solid transparent; border-top: 8px solid #fff; }
++.qe-use-picked { margin: 6px 12px 0; height: 44px; border-radius: 12px; background: #1e3a30 !important; color: #c4f5e2 !important; font-weight: 600 !important; }
++
++.qe-selbar { flex-shrink: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; border-top: 1px solid #22242a; background: #16171b; }
++.qe-selname { flex-basis: 100%; font-size: 12px; color: #a1a4ac; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
++.qe-volume { flex: 1; min-width: 150px; display: flex; align-items: center; gap: 8px; font-size: 12px; color: #a1a4ac; }
++.qe-volume input { flex: 1; height: 32px; accent-color: #2bd49a; }
++.qe-volume b { width: 40px; text-align: right; color: #e8e9ec; }
++.qe-selbtns { display: flex; gap: 6px; }
++.qe-selbtns > button { min-width: 48px; height: 44px; padding: 0 12px; border-radius: 10px; background: #26282d !important; }
++.qe-selbtns > .qe-danger { color: #f27b7f !important; }
++
++.qe-toolbar { flex-shrink: 0; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); padding: 6px 4px calc(6px + env(safe-area-inset-bottom, 0px)); border-top: 1px solid #22242a; background: #0b0c0e; }
++.qe-toolbar > button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 58px; border-radius: 12px; }
++.qe-toolbar > button:active { background: #1f2126 !important; }
++.qe-toolbar i { font-style: normal; font-size: 22px; line-height: 1; }
++.qe-toolbar span { font-size: 11px; color: #c4c6cc; white-space: nowrap; }
++.qe-toolbar > .qe-export i { color: #2bd49a; }
++.qe-toolbar > .qe-export span { color: #2bd49a; font-weight: 600; }
++
++.qe-sheet-scrim { position: fixed; inset: 0; z-index: 150; background: rgb(0 0 0 / .55); display: flex; align-items: flex-end; }
++.qe-sheet { width: 100%; box-sizing: border-box; padding: 12px 14px calc(16px + env(safe-area-inset-bottom, 0px)); border-radius: 16px 16px 0 0; background: #1c1d21; }
++.qe-sheet-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; font-size: 16px; }
++.qe-sheet-head > button { color: #2bd49a !important; font-weight: 600 !important; min-height: 40px; padding: 0 8px; }
++.qe-durs { display: flex; gap: 6px; margin-bottom: 12px; }
++.qe-durs > button { flex: 1; height: 40px; border-radius: 10px; background: #2a2c31 !important; }
++.qe-durs > button[aria-pressed="true"] { background: #2bd49a !important; color: #062a1d !important; font-weight: 700 !important; }
++.qe-trans-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
++.qe-trans-grid > button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 70px; border-radius: 12px; background: #2a2c31 !important; }
++.qe-trans-grid > button[aria-pressed="true"] { outline: 2px solid #2bd49a; }
++.qe-trans-grid i { font-style: normal; font-size: 22px; }
++.qe-trans-grid span { font-size: 12px; }
++
++.qe-back-pill { position: fixed; right: 10px; bottom: calc(76px + env(safe-area-inset-bottom, 0px)); z-index: 40; height: 40px; padding: 0 14px; border-radius: 20px; border: 1px solid #2bd49a; background: #0f1012; color: #2bd49a; font-weight: 600; font-size: 13px; }
++
++/* Fullscreen preview (Quick Edit ⛶). Native fullscreen uses :fullscreen; iPhone falls back to .jr-pseudo-fs. */
++.editor-stage:fullscreen, .editor-stage.jr-pseudo-fs { background: #000 !important; }
++.editor-stage.jr-pseudo-fs { position: fixed !important; inset: 0 !important; z-index: 500 !important; width: 100vw !important; height: 100dvh !important; }
++.editor-stage.jr-pseudo-fs.jr-pseudo-fs-rotate { inset: auto !important; top: 50% !important; left: 50% !important; width: 100dvh !important; height: 100vw !important; transform: translate(-50%, -50%) rotate(90deg); transform-origin: center; }
++.jr-fs-controls { position: absolute; left: 50%; bottom: max(14px, env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 50; display: flex; align-items: center; gap: 14px; padding: 6px 10px; border-radius: 26px; background: rgb(0 0 0 / .6); color: #fff; font: 600 13px ui-monospace, Menlo, monospace; }
++.jr-fs-controls > button { width: 44px; height: 44px; border-radius: 22px; border: 0; background: rgb(255 255 255 / .16); color: #fff; font-size: 16px; }
++
++/* Phone held sideways: tighter chrome so the timeline keeps room. */
++@media (orientation: landscape) and (max-height: 500px) {
++  .qe-topbar { height: 40px; }
++  .qe-topbar-actions > button { height: 34px; min-width: 38px; }
++  .qe-timeline-wrap { min-height: 150px; }
++  .qe-lane { height: 46px; }
++  .qe-lane-sfx, .qe-lane-music { height: 34px; }
++  .qe-lane-labels > span { height: 50px; }
++  .qe-lane-labels > span:nth-child(n+2) { height: 38px; }
++  .qe-cut { top: 8px; }
++  .qe-empty { height: 46px; }
++  .qe-toolbar > button { min-height: 44px; flex-direction: row; gap: 4px; }
++  .qe-toolbar i { font-size: 17px; }
++  .qe-toolbar span { font-size: 10px; }
++  .qe-selbar { padding: 4px 8px; }
++  .qe-selname { display: none; }
++  .qe-selbtns > button { height: 36px; }
++}
++/* In fullscreen the Quick Edit overlay has its own controls; hide the inline preview transport bar. */
++.editor-stage:fullscreen .mobile-preview-transport, .editor-stage.jr-pseudo-fs .mobile-preview-transport { display: none !important; }
++.editor-stage:fullscreen [data-tour="preview"], .editor-stage.jr-pseudo-fs [data-tour="preview"] { height: 100% !important; }
 diff --git a/apps/web/src/components/editor/tour/tour-steps.ts b/apps/web/src/components/editor/tour/tour-steps.ts
 index 99ab013d..3bfb5e7d 100644
 --- a/apps/web/src/components/editor/tour/tour-steps.ts
@@ -638,6 +1486,45 @@ index 3007358f..24d173ef 100644
  }
  
  export const AnalyticsEvents = {
+diff --git a/apps/web/src/hooks/usePhoneEditor.ts b/apps/web/src/hooks/usePhoneEditor.ts
+index aab1e37c..f3ea2123 100644
+--- a/apps/web/src/hooks/usePhoneEditor.ts
++++ b/apps/web/src/hooks/usePhoneEditor.ts
+@@ -1,14 +1,28 @@
+ import { useSyncExternalStore } from "react";
+ 
+-const PHONE_QUERY = "(max-width: 600px) and (hover: none) and (pointer: coarse)";
+-const subscribe = (change: () => void) => {
+-  const query = window.matchMedia(PHONE_QUERY);
+-  query.addEventListener("change", change);
+-  return () => query.removeEventListener("change", change);
+-};
++// Jarvis Reel: a phone held sideways (landscape, short viewport) is still a phone, so keep the phone/Quick Edit UI.
++const PHONE_QUERY = "(max-width: 600px) and (hover: none) and (pointer: coarse), (max-height: 500px) and (max-width: 1000px) and (hover: none) and (pointer: coarse)";
++const LANDSCAPE_QUERY = "(orientation: landscape) and (max-height: 500px)";
++
++function watch(query: string) {
++  return (change: () => void) => {
++    const list = window.matchMedia(query);
++    list.addEventListener("change", change);
++    return () => list.removeEventListener("change", change);
++  };
++}
++const subscribe = watch(PHONE_QUERY);
++const subscribeLandscape = watch(LANDSCAPE_QUERY);
+ 
+ export function usePhoneEditor(): boolean {
+   return useSyncExternalStore(subscribe,
+     () => window.matchMedia(PHONE_QUERY).matches,
+     () => false);
+ }
++
++/** A phone rotated sideways: the editor puts the preview and the timeline side by side. */
++export function usePhoneLandscape(): boolean {
++  return useSyncExternalStore(subscribeLandscape,
++    () => window.matchMedia(LANDSCAPE_QUERY).matches,
++    () => false);
++}
 diff --git a/apps/web/src/pages/SharePage.tsx b/apps/web/src/pages/SharePage.tsx
 index 2524546c..ddd69f30 100644
 --- a/apps/web/src/pages/SharePage.tsx

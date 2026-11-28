@@ -10,9 +10,9 @@
  * - 35.4: Inform user that AI requires internet connectivity
  */
 
-const CACHE_NAME = "openreel-v3";
-const STATIC_CACHE_NAME = "openreel-static-v3";
-const DYNAMIC_CACHE_NAME = "openreel-dynamic-v3";
+const CACHE_NAME = "openreel-v4";
+const STATIC_CACHE_NAME = "openreel-static-v4";
+const DYNAMIC_CACHE_NAME = "openreel-dynamic-v4";
 
 // Jarvis Reel: the app can live under a sub-path (GitHub Pages), so every URL is relative to this file.
 const BASE = new URL("./", self.location).pathname;
