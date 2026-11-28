@@ -1,0 +1,10 @@
+Jarvis Reel
+Published by Hammer and Pixel Studios.
+
+Based on OpenReel Video by Augustus Otu, MIT.
+Upstream: https://github.com/Augani/openreel-video
+Built from upstream commit 536da3d50030274a40f765375f9686529fa222b4 (28 Nov 2026) plus the changes listed in
+JARVIS-CHANGES-vs-upstream.diff (rebrand, GitHub Pages sub-path, PWA/offline shell, install button,
+telemetry removed, upstream cloud services switched off).
+
+The upstream copyright and MIT license text are preserved in LICENSE. See THIRD-PARTY-NOTICES.txt for bundled packages.

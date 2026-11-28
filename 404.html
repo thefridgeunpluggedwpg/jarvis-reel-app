@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/jarvis-reel-app/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/jarvis-reel-app/icons/favicon-32.png" />
+    <link rel="icon" type="image/png" sizes="16x16" href="/jarvis-reel-app/icons/favicon-16.png" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#1C1C1E" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Jarvis Reel" />
+    <meta name="application-name" content="Jarvis Reel" />
+    <meta name="author" content="Hammer and Pixel Studios" />
+    <meta name="description" content="Jarvis Reel by Hammer and Pixel Studios: a private video editor that runs on your device. Based on OpenReel Video by Augustus Otu (MIT)." />
+    <link rel="manifest" href="/jarvis-reel-app/manifest.json" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/jarvis-reel-app/icons/apple-touch-icon.png" />
+    <link href="/jarvis-reel-app/fonts/google-fonts.css" rel="stylesheet" />
+    <title>Jarvis Reel - Video Editor</title>
+    <script>
+      // Jarvis Reel: GitHub Pages cannot send COOP/COEP headers, which the editor's threaded WASM needs
+      // (SharedArrayBuffer). The service worker (public/sw.js) adds them; reload once after it takes control.
+      // Same idea as coi-serviceworker (MIT, Guido Zuidhof).
+      (function () {
+        if (!("serviceWorker" in navigator)) return;
+        if (location.protocol !== "https:" && location.hostname !== "localhost") return;
+        var base = new URL("/jarvis-reel-app/", location.origin);
+        if (window.crossOriginIsolated) { sessionStorage.removeItem("jr-coi-reload"); return; }
+        if (location.hostname === "localhost" && location.port === "5173") return;
+        navigator.serviceWorker.register(new URL("sw.js", base)).then(function (reg) {
+          function go() {
+            if (sessionStorage.getItem("jr-coi-reload")) return;
+            sessionStorage.setItem("jr-coi-reload", "1");
+            location.reload();
+          }
+          if (navigator.serviceWorker.controller) { go(); return; }
+          navigator.serviceWorker.addEventListener("controllerchange", go);
+        }).catch(function (e) { console.warn("Jarvis Reel: service worker failed", e); });
+      })();
+    </script>
+    <script type="module" crossorigin src="/jarvis-reel-app/assets/index-n8rhbBOC.js"></script>
+    <link rel="modulepreload" crossorigin href="/jarvis-reel-app/assets/split-edit-r2YlW2Mt.js">
+    <link rel="modulepreload" crossorigin href="/jarvis-reel-app/assets/react-Cu4EqNcC.js">
+    <link rel="modulepreload" crossorigin href="/jarvis-reel-app/assets/radix-JO5DaHQi.js">
+    <link rel="modulepreload" crossorigin href="/jarvis-reel-app/assets/zustand-DTDpv2so.js">
+    <link rel="stylesheet" crossorigin href="/jarvis-reel-app/assets/index-Dl6cbruW.css">
+  </head>
+  <body>
+    <div id="root"></div>
+  </body>
+</html>

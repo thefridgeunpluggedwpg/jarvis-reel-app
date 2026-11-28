@@ -1,0 +1,627 @@
+diff --git a/apps/desktop/src/main/app-menu.ts b/apps/desktop/src/main/app-menu.ts
+index 81e20fa4..a34469c9 100644
+--- a/apps/desktop/src/main/app-menu.ts
++++ b/apps/desktop/src/main/app-menu.ts
+@@ -22,7 +22,7 @@ export function buildMenuTemplate(platform: string): MenuNode[] {
+     template.push({
+       label: "OpenReel",
+       submenu: [
+-        { label: "About OpenReel", role: "about" },
++        { label: "About Jarvis Reel", role: "about" },
+         { label: "Settings…", accelerator: "Cmd+,", actionId: "settings" },
+         { label: "Quit", role: "quit", accelerator: "Cmd+Q" },
+       ],
+diff --git a/apps/web/e2e/shell-polish.spec.ts b/apps/web/e2e/shell-polish.spec.ts
+index 41a39a2d..b9e1ca0a 100644
+--- a/apps/web/e2e/shell-polish.spec.ts
++++ b/apps/web/e2e/shell-polish.spec.ts
+@@ -75,7 +75,7 @@ test("Help offers Documentation, Report an issue and a real About dialog", async
+   await expect(page.getByRole("menuitem", { name: "Report an issue" })).toBeVisible();
+   // Freeze the real entrance animation so each position can be measured under any runner load.
+   await page.addStyleTag({ content: '[data-testid="about-dialog"] { animation-play-state: paused !important; }' });
+-  await page.getByRole("menuitem", { name: "About OpenReel" }).click();
++  await page.getByRole("menuitem", { name: "About Jarvis Reel" }).click();
+   const dialog = page.getByTestId("about-dialog");
+   await expect(dialog).toBeVisible();
+   const centerOffsets = await dialog.evaluate((el) => {
+diff --git a/apps/web/index.html b/apps/web/index.html
+index 5df39965..47929f6d 100644
+--- a/apps/web/index.html
++++ b/apps/web/index.html
+@@ -6,12 +6,39 @@
+     <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png" />
+     <link rel="icon" type="image/png" sizes="16x16" href="/icons/favicon-16.png" />
+     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+-    <meta name="theme-color" content="#6366f1" />
+-    <meta name="description" content="Professional browser-based video, audio, and photo editing application" />
++    <meta name="theme-color" content="#1C1C1E" />
++    <meta name="apple-mobile-web-app-capable" content="yes" />
++    <meta name="mobile-web-app-capable" content="yes" />
++    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
++    <meta name="apple-mobile-web-app-title" content="Jarvis Reel" />
++    <meta name="application-name" content="Jarvis Reel" />
++    <meta name="author" content="Hammer and Pixel Studios" />
++    <meta name="description" content="Jarvis Reel by Hammer and Pixel Studios: a private video editor that runs on your device. Based on OpenReel Video by Augustus Otu (MIT)." />
+     <link rel="manifest" href="/manifest.json" />
+     <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon.png" />
+     <link href="/fonts/google-fonts.css" rel="stylesheet" />
+-    <title>OpenReel Video - Professional Video Editor</title>
++    <title>Jarvis Reel - Video Editor</title>
++    <script>
++      // Jarvis Reel: GitHub Pages cannot send COOP/COEP headers, which the editor's threaded WASM needs
++      // (SharedArrayBuffer). The service worker (public/sw.js) adds them; reload once after it takes control.
++      // Same idea as coi-serviceworker (MIT, Guido Zuidhof).
++      (function () {
++        if (!("serviceWorker" in navigator)) return;
++        if (location.protocol !== "https:" && location.hostname !== "localhost") return;
++        var base = new URL("%BASE_URL%", location.origin);
++        if (window.crossOriginIsolated) { sessionStorage.removeItem("jr-coi-reload"); return; }
++        if (location.hostname === "localhost" && location.port === "5173") return;
++        navigator.serviceWorker.register(new URL("sw.js", base)).then(function (reg) {
++          function go() {
++            if (sessionStorage.getItem("jr-coi-reload")) return;
++            sessionStorage.setItem("jr-coi-reload", "1");
++            location.reload();
++          }
++          if (navigator.serviceWorker.controller) { go(); return; }
++          navigator.serviceWorker.addEventListener("controllerchange", go);
++        }).catch(function (e) { console.warn("Jarvis Reel: service worker failed", e); });
++      })();
++    </script>
+   </head>
+   <body>
+     <div id="root"></div>
+diff --git a/apps/web/public/favicon.svg b/apps/web/public/favicon.svg
+index 9384e71b..0b32b2c0 100644
+--- a/apps/web/public/favicon.svg
++++ b/apps/web/public/favicon.svg
+@@ -1,15 +1 @@
+-<svg viewBox="0 0 490 490" fill="none" xmlns="http://www.w3.org/2000/svg" width="490" height="490">
+-  <rect width="490" height="490" rx="108" fill="#1C1C1E"/>
+-  <path d="M245 24.5C123.223 24.5 24.5 123.223 24.5 245s98.723 220.5 220.5 220.5 220.5-98.723 220.5-220.5S366.777 24.5 245 24.5Z" stroke="#34D399" stroke-opacity="0.25" stroke-width="30.625"/>
+-  <g stroke="#34D399" stroke-width="24.5" stroke-linecap="round">
+-    <path d="M245 98v73.5"/>
+-    <path d="M392 245h-73.5"/>
+-    <path d="M245 392v-73.5"/>
+-    <path d="M98 245h73.5"/>
+-    <path d="m348.941 141.059-51.965 51.965"/>
+-    <path d="m348.941 348.941-51.965-51.965"/>
+-    <path d="m141.059 348.941 51.965-51.965"/>
+-    <path d="m141.059 141.059 51.965 51.965"/>
+-  </g>
+-  <circle cx="245" cy="245" r="49" fill="#34D399"/>
+-</svg>
++<svg viewBox="0 0 512 512" xmlns="http://www.w3.org/2000/svg"><rect width="512" height="512" rx="96" fill="#1C1C1E"/><g fill="#34D399"><circle cx="256" cy="256" r="150" fill="none" stroke="#34D399" stroke-width="23"/><circle cx="256" cy="256" r="31"/><circle cx="256" cy="173" r="30"/><circle cx="335" cy="231" r="30"/><circle cx="305" cy="324" r="30"/><circle cx="207" cy="324" r="30"/><circle cx="177" cy="231" r="30"/></g><circle cx="256" cy="256" r="13" fill="#1C1C1E"/></svg>
+diff --git a/apps/web/public/manifest.json b/apps/web/public/manifest.json
+index 5525139a..c6f2875e 100644
+--- a/apps/web/public/manifest.json
++++ b/apps/web/public/manifest.json
+@@ -1,32 +1,47 @@
+ {
+-  "name": "OpenReel",
+-  "short_name": "OpenReel",
+-  "description": "Professional browser-based video, audio, and photo editing application",
+-  "start_url": "/",
++  "name": "Jarvis Reel",
++  "short_name": "Jarvis Reel",
++  "description": "Private, on-device video and audio editor by Hammer and Pixel Studios. Based on OpenReel Video by Augustus Otu (MIT).",
++  "start_url": "./",
+   "display": "standalone",
+   "background_color": "#1C1C1E",
+-  "theme_color": "#3b82f6",
+-  "orientation": "landscape",
++  "theme_color": "#1C1C1E",
++  "orientation": "any",
+   "icons": [
+     {
+-      "src": "/icons/icon-192.png",
++      "src": "icons/icon-192.png",
+       "sizes": "192x192",
+       "type": "image/png",
+       "purpose": "any"
+     },
+     {
+-      "src": "/icons/icon-512.png",
++      "src": "icons/icon-512.png",
+       "sizes": "512x512",
+       "type": "image/png",
+       "purpose": "any"
+     },
+     {
+-      "src": "/icons/icon-maskable-512.png",
++      "src": "icons/icon-maskable-192.png",
++      "sizes": "192x192",
++      "type": "image/png",
++      "purpose": "maskable"
++    },
++    {
++      "src": "icons/icon-maskable-512.png",
+       "sizes": "512x512",
+       "type": "image/png",
+       "purpose": "maskable"
+     }
+   ],
+-  "categories": ["productivity", "utilities"],
+-  "prefer_related_applications": false
+-}
++  "categories": [
++    "productivity",
++    "utilities",
++    "multimedia"
++  ],
++  "prefer_related_applications": false,
++  "id": "./",
++  "scope": "./",
++  "display_override": [
++    "standalone"
++  ]
++}
+\ No newline at end of file
+diff --git a/apps/web/public/sw.js b/apps/web/public/sw.js
+index 3ce3bae5..f904bb60 100644
+--- a/apps/web/public/sw.js
++++ b/apps/web/public/sw.js
+@@ -10,15 +10,32 @@
+  * - 35.4: Inform user that AI requires internet connectivity
+  */
+ 
+-const CACHE_NAME = "openreel-v2";
+-const STATIC_CACHE_NAME = "openreel-static-v2";
+-const DYNAMIC_CACHE_NAME = "openreel-dynamic-v2";
++const CACHE_NAME = "openreel-v3";
++const STATIC_CACHE_NAME = "openreel-static-v3";
++const DYNAMIC_CACHE_NAME = "openreel-dynamic-v3";
++
++// Jarvis Reel: the app can live under a sub-path (GitHub Pages), so every URL is relative to this file.
++const BASE = new URL("./", self.location).pathname;
++
++/**
++ * GitHub Pages cannot set COOP/COEP headers, but the editor's threaded WASM (SharedArrayBuffer) needs a
++ * cross-origin-isolated page. Every response that passes through this worker gets those headers added.
++ * Same technique as coi-serviceworker (MIT, Guido Zuidhof).
++ */
++function withIsolationHeaders(response) {
++  if (!response || response.status === 0 || response.type === "opaque" || response.type === "opaqueredirect") return response;
++  const headers = new Headers(response.headers);
++  headers.set("Cross-Origin-Embedder-Policy", "require-corp");
++  headers.set("Cross-Origin-Opener-Policy", "same-origin");
++  headers.set("Cross-Origin-Resource-Policy", "cross-origin");
++  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
++}
+ 
+ /**
+  * Static assets to cache on install
+  * These are the core application files needed for offline functionality
+  */
+-const STATIC_ASSETS = ["/", "/index.html", "/manifest.json"];
++const STATIC_ASSETS = [BASE, BASE + "index.html", BASE + "manifest.json", BASE + "icons/icon-192.png", BASE + "icons/icon-512.png"];
+ 
+ /**
+  * Patterns for assets that should be cached dynamically
+@@ -36,6 +53,8 @@ const CACHEABLE_PATTERNS = [
+   /\.gif$/,
+   /\.webp$/,
+   /\.ico$/,
++  /\.wasm$/,
++  /\.json$/,
+   // Enhance Speech: the on-device model and the WASM runtime it runs on, so it works offline after the first use.
+   /\/models\/deepfilternet3\/.*\.onnx$/,
+   /\/ort\/ort-wasm-simd-threaded\.(wasm|mjs)$/,
+@@ -136,6 +155,8 @@ self.addEventListener("activate", (event) => {
+ /**
+  * Fetch event - serve from cache or network
+  */
++const coi = (promise) => Promise.resolve(promise).then(withIsolationHeaders);
++
+ self.addEventListener("fetch", (event) => {
+   const { request } = event;
+   const url = new URL(request.url);
+@@ -152,7 +173,7 @@ self.addEventListener("fetch", (event) => {
+ 
+   // Handle AI requests - network only with offline message
+   if (isAIRequest(url)) {
+-    event.respondWith(
++    event.respondWith(coi(
+       fetch(request).catch(() => {
+         // Return a JSON response indicating AI is unavailable offline
+         return new Response(
+@@ -170,13 +191,13 @@ self.addEventListener("fetch", (event) => {
+           }
+         );
+       })
+-    );
++    ));
+     return;
+   }
+ 
+   // For navigation requests (HTML pages), use network-first strategy
+   if (request.mode === "navigate") {
+-    event.respondWith(
++    event.respondWith(coi(
+       fetch(request)
+         .then((response) => {
+           // Cache the response for offline use
+@@ -193,16 +214,16 @@ self.addEventListener("fetch", (event) => {
+               return cachedResponse;
+             }
+             // Fall back to index.html for SPA routing
+-            return caches.match("/index.html");
++            return caches.match(BASE + "index.html");
+           });
+         })
+-    );
++    ));
+     return;
+   }
+ 
+   // For static assets, use cache-first strategy
+   if (shouldCache(url)) {
+-    event.respondWith(
++    event.respondWith(coi(
+       caches.match(request).then((cachedResponse) => {
+         if (cachedResponse) {
+           // Return cached response and update cache in background
+@@ -233,12 +254,12 @@ self.addEventListener("fetch", (event) => {
+           return networkResponse;
+         });
+       })
+-    );
++    ));
+     return;
+   }
+ 
+   // For other requests, use network-first strategy
+-  event.respondWith(
++  event.respondWith(coi(
+     fetch(request)
+       .then((response) => {
+         return response;
+@@ -246,7 +267,7 @@ self.addEventListener("fetch", (event) => {
+       .catch(() => {
+         return caches.match(request);
+       })
+-  );
++  ));
+ });
+ 
+ /**
+diff --git a/apps/web/src/App.tsx b/apps/web/src/App.tsx
+index a1857c57..bbf119bd 100644
+--- a/apps/web/src/App.tsx
++++ b/apps/web/src/App.tsx
+@@ -8,6 +8,7 @@ import {
+ } from "react";
+ import { ToastContainer } from "./components/Toast";
+ import { MobileBlocker } from "./components/MobileBlocker";
++import { InstallPrompt } from "./components/InstallPrompt";
+ import { WelcomeScreen } from "./components/welcome";
+ import { useUIStore } from "./stores/ui-store";
+ import { useProjectStore } from "./stores/project-store";
+@@ -287,7 +288,10 @@ function App() {
+           <SharePage shareId={params.shareId!} />
+         </Suspense>
+       ) : showWelcome ? (
+-        <WelcomeScreen initialTab={initialTab} />
++        <>
++          <WelcomeScreen initialTab={initialTab} />
++          <InstallPrompt />
++        </>
+       ) : !hasOpenProject ? (
+         <LoadingSpinner
+           message={
+diff --git a/apps/web/src/components/InstallPrompt.tsx b/apps/web/src/components/InstallPrompt.tsx
+new file mode 100644
+index 00000000..d721201a
+--- /dev/null
++++ b/apps/web/src/components/InstallPrompt.tsx
+@@ -0,0 +1,107 @@
++import { useEffect, useState } from "react";
++
++interface BeforeInstallPromptEvent extends Event {
++  prompt: () => Promise<void>;
++  userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
++}
++
++const DISMISS_KEY = "jarvis-reel-install-dismissed";
++const DISMISS_MS = 14 * 24 * 60 * 60 * 1000;
++
++function isStandalone(): boolean {
++  return (
++    window.matchMedia?.("(display-mode: standalone)").matches ||
++    (navigator as unknown as { standalone?: boolean }).standalone === true
++  );
++}
++
++function isIosSafari(): boolean {
++  const ua = navigator.userAgent;
++  const ios = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
++  return ios && /Safari/.test(ua) && !/CriOS|FxiOS|EdgiOS/.test(ua);
++}
++
++function recentlyDismissed(): boolean {
++  try {
++    const at = Number(localStorage.getItem(DISMISS_KEY) ?? 0);
++    return at > 0 && Date.now() - at < DISMISS_MS;
++  } catch {
++    return false;
++  }
++}
++
++/**
++ * Jarvis Reel: "Install app" button for the welcome screen. Uses the browser's install prompt on Android/Chrome/Edge
++ * and shows the Share -> Add to Home Screen tip on iPhone/iPad Safari. Hidden once installed or dismissed.
++ */
++export function InstallPrompt() {
++  const [deferred, setDeferred] = useState<BeforeInstallPromptEvent | null>(null);
++  const [showIosTip, setShowIosTip] = useState(false);
++  const [hidden, setHidden] = useState(() => (typeof window === "undefined" ? true : isStandalone() || recentlyDismissed()));
++
++  useEffect(() => {
++    if (hidden) return;
++    const onPrompt = (e: Event) => {
++      e.preventDefault();
++      setDeferred(e as BeforeInstallPromptEvent);
++    };
++    const onInstalled = () => {
++      setDeferred(null);
++      setHidden(true);
++    };
++    window.addEventListener("beforeinstallprompt", onPrompt);
++    window.addEventListener("appinstalled", onInstalled);
++    if (isIosSafari()) setShowIosTip(true);
++    return () => {
++      window.removeEventListener("beforeinstallprompt", onPrompt);
++      window.removeEventListener("appinstalled", onInstalled);
++    };
++  }, [hidden]);
++
++  if (hidden || (!deferred && !showIosTip)) return null;
++
++  const dismiss = () => {
++    try {
++      localStorage.setItem(DISMISS_KEY, String(Date.now()));
++    } catch {
++      /* private mode: just hide for this visit */
++    }
++    setHidden(true);
++  };
++
++  const install = async () => {
++    if (!deferred) return;
++    await deferred.prompt();
++    const choice = await deferred.userChoice;
++    setDeferred(null);
++    if (choice.outcome === "accepted") setHidden(true);
++  };
++
++  return (
++    <div
++      role="region"
++      aria-label="Install Jarvis Reel"
++      data-testid="install-prompt"
++      className="fixed left-1/2 -translate-x-1/2 z-[60] flex items-center gap-3 rounded-full border border-white/15 bg-[#1C1C1E]/95 px-4 py-2 text-[13px] text-white shadow-lg backdrop-blur"
++      style={{ bottom: "max(16px, env(safe-area-inset-bottom))" }}
++    >
++      {deferred ? (
++        <button
++          type="button"
++          onClick={install}
++          data-testid="install-button"
++          className="rounded-full bg-[#34D399] px-4 py-1.5 font-semibold text-[#0b1d16]"
++        >
++          Install Jarvis Reel
++        </button>
++      ) : (
++        <span data-testid="install-ios-tip">
++          Install on iPhone: tap <b>Share</b>, then <b>Add to Home Screen</b>
++        </span>
++      )}
++      <button type="button" onClick={dismiss} aria-label="Dismiss" className="px-1 text-white/70 hover:text-white">
++        ✕
++      </button>
++    </div>
++  );
++}
+diff --git a/apps/web/src/components/editor/AboutDialog.tsx b/apps/web/src/components/editor/AboutDialog.tsx
+index 73b4a820..4eb5bb07 100644
+--- a/apps/web/src/components/editor/AboutDialog.tsx
++++ b/apps/web/src/components/editor/AboutDialog.tsx
+@@ -28,8 +28,8 @@ export function AboutDialog({ open, onOpenChange }: AboutDialogProps) {
+     <Dialog open={open} onOpenChange={onOpenChange}>
+       <DialogContent className="max-w-sm" data-testid="about-dialog">
+         <DialogHeader>
+-          <DialogTitle>About OpenReel</DialogTitle>
+-          <DialogDescription>An open source video editor for the browser and desktop.</DialogDescription>
++          <DialogTitle>About Jarvis Reel</DialogTitle>
++          <DialogDescription>Published by Hammer and Pixel Studios. Based on OpenReel Video by Augustus Otu, MIT. Your media stays on this device.</DialogDescription>
+         </DialogHeader>
+         <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1.5 text-[12px]">
+           <dt className="text-fg-muted">Version</dt>
+diff --git a/apps/web/src/components/editor/EditorMenuBar.tsx b/apps/web/src/components/editor/EditorMenuBar.tsx
+index dd5f903e..cbd5d295 100644
+--- a/apps/web/src/components/editor/EditorMenuBar.tsx
++++ b/apps/web/src/components/editor/EditorMenuBar.tsx
+@@ -401,7 +401,7 @@ export function EditorMenuBar({
+       { label: "Documentation", action: () => { window.open(DOCS_URL, "_blank", "noopener,noreferrer"); } },
+       { label: "Report an issue", action: () => { window.open(ISSUES_URL, "_blank", "noopener,noreferrer"); } },
+       null,
+-      { label: "About OpenReel", action: () => setAboutOpen(true) },
++      { label: "About Jarvis Reel", action: () => setAboutOpen(true) },
+       ...(window.openreel?.platform === "desktop"
+         ? [
+             null,
+diff --git a/apps/web/src/components/editor/Toolbar.tsx b/apps/web/src/components/editor/Toolbar.tsx
+index 235cb340..9336dc25 100644
+--- a/apps/web/src/components/editor/Toolbar.tsx
++++ b/apps/web/src/components/editor/Toolbar.tsx
+@@ -302,7 +302,7 @@ export const Toolbar: React.FC = () => {
+           state={exportState} disabled={false} compact onOpen={openExportDialog} onCancel={handleCancelExport} onDismissError={resetError} />}
+         menu={<EditorMenuBar onExport={openExportDialog} onQuickExport={handleQuickExport} onCompress={() => setIsCompressOpen(true)}/>}
+       /> : <><ProjectSwitcher trigger={<ShadcnButton variant="ghost" className="workspace-brand p-0 h-auto" aria-label="Project menu">
+-        <img src={`${import.meta.env.BASE_URL}icons/editor-reel.svg`} alt="" />OpenReel
++        <img src={`${import.meta.env.BASE_URL}icons/editor-reel.svg`} alt="" />Jarvis Reel
+       </ShadcnButton>} />
+       <EditorMenuBar onExport={openExportDialog} onQuickExport={handleQuickExport} onCompress={() => setIsCompressOpen(true)} />
+       <div className="workspace-project">
+diff --git a/apps/web/src/components/editor/tour/tour-steps.ts b/apps/web/src/components/editor/tour/tour-steps.ts
+index 99ab013d..3bfb5e7d 100644
+--- a/apps/web/src/components/editor/tour/tour-steps.ts
++++ b/apps/web/src/components/editor/tour/tour-steps.ts
+@@ -11,7 +11,7 @@ export const TOUR_STEPS: TourStep[] = [
+   {
+     id: "welcome",
+     target: null,
+-    title: "Welcome to OpenReel",
++    title: "Welcome to Jarvis Reel",
+     description:
+       "A quick map of the current editor layout: tools on the left, playback in the center, timeline below, and properties on the right.",
+     position: "center",
+diff --git a/apps/web/src/components/welcome/WelcomeScreen.tsx b/apps/web/src/components/welcome/WelcomeScreen.tsx
+index e32ee8c6..f1ad17b1 100644
+--- a/apps/web/src/components/welcome/WelcomeScreen.tsx
++++ b/apps/web/src/components/welcome/WelcomeScreen.tsx
+@@ -374,7 +374,7 @@ export const WelcomeScreen: React.FC<WelcomeScreenProps> = ({ initialTab }) => {
+                   <OpenReelLogo className="w-full h-full" />
+                 </div>
+                 <span className="font-semibold text-xl text-text-primary tracking-tight">
+-                  Open Reel Video
++                  Jarvis Reel
+                 </span>
+               </div>
+ 
+diff --git a/apps/web/src/config/api-endpoints.ts b/apps/web/src/config/api-endpoints.ts
+index d84b2cb1..5b0db603 100644
+--- a/apps/web/src/config/api-endpoints.ts
++++ b/apps/web/src/config/api-endpoints.ts
+@@ -10,7 +10,9 @@ const isDev = import.meta.env.DEV;
+ /** OpenReel cloud services */
+ export const OPENREEL_CLOUD_URL = isDev
+   ? "http://localhost:8787"
+-  : "https://api.openreel.video";
++  // Jarvis Reel: upstream OpenReel's cloud (shares, collab rooms, template gallery) is switched off so nothing
++  // leaves the device. ".invalid" never resolves; set VITE_OPENREEL_CLOUD_URL at build time to use your own server.
++  : (import.meta.env.VITE_OPENREEL_CLOUD_URL ?? "https://cloud.invalid");
+ 
+ /**
+  * Third-party API base URLs.
+diff --git a/apps/web/src/hooks/useAnalytics.ts b/apps/web/src/hooks/useAnalytics.ts
+index 3007358f..24d173ef 100644
+--- a/apps/web/src/hooks/useAnalytics.ts
++++ b/apps/web/src/hooks/useAnalytics.ts
+@@ -2,41 +2,12 @@ import { useCallback } from "react";
+ 
+ type EventProperties = Record<string, string | number | boolean | null>;
+ 
+-const analyticsKey = import.meta.env.VITE_PUBLIC_POSTHOG_KEY;
+-const analyticsHost = import.meta.env.VITE_PUBLIC_POSTHOG_HOST;
+-let analyticsClientPromise: Promise<typeof import("posthog-js").default | null> | null = null;
+-
+-function getAnalyticsClient(): Promise<typeof import("posthog-js").default | null> {
+-  if (!analyticsKey || !analyticsHost) return Promise.resolve(null);
+-  if (!analyticsClientPromise) {
+-    analyticsClientPromise = import("posthog-js").then(({ default: client }) => {
+-      client.init(analyticsKey, {
+-        api_host: analyticsHost,
+-        capture_pageview: true,
+-        capture_pageleave: true,
+-      });
+-      return client;
+-    });
+-  }
+-  return analyticsClientPromise;
+-}
++// Jarvis Reel: analytics are permanently disabled. No telemetry library is bundled and nothing is sent anywhere.
+ 
+ export function useAnalytics() {
+-  const track = useCallback(
+-    (event: string, properties?: EventProperties) => {
+-      void getAnalyticsClient().then((client) => client?.capture(event, properties));
+-    },
+-    [],
+-  );
+-
+-  const identify = useCallback(
+-    (userId: string, properties?: EventProperties) => {
+-      void getAnalyticsClient().then((client) => client?.identify(userId, properties));
+-    },
+-    [],
+-  );
+-
+-  return { track, identify, isEnabled: Boolean(analyticsKey && analyticsHost) };
++  const track = useCallback((_event: string, _properties?: EventProperties) => {}, []);
++  const identify = useCallback((_userId: string, _properties?: EventProperties) => {}, []);
++  return { track, identify, isEnabled: false };
+ }
+ 
+ export const AnalyticsEvents = {
+diff --git a/apps/web/src/pages/SharePage.tsx b/apps/web/src/pages/SharePage.tsx
+index 2524546c..ddd69f30 100644
+--- a/apps/web/src/pages/SharePage.tsx
++++ b/apps/web/src/pages/SharePage.tsx
+@@ -192,7 +192,7 @@ export const SharePage: React.FC<SharePageProps> = ({ shareId }) => {
+           <span className="font-normal text-xs text-text-muted">
+             Made with{" "}
+             <Button asChild variant="link" className="h-auto p-0 text-xs text-primary hover:underline">
+-              <a href="#/editor">Open Reel Video</a>
++              <a href="#/editor">Jarvis Reel</a>
+             </Button>
+           </span>
+         </div>
+diff --git a/apps/web/src/services/service-worker.ts b/apps/web/src/services/service-worker.ts
+index 51d6ba5e..8791cd12 100644
+--- a/apps/web/src/services/service-worker.ts
++++ b/apps/web/src/services/service-worker.ts
+@@ -61,8 +61,8 @@ class ServiceWorkerManager {
+     }
+ 
+     try {
+-      const registration = await navigator.serviceWorker.register("/sw.js", {
+-        scope: "/",
++      const registration = await navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`, {
++        scope: import.meta.env.BASE_URL,
+       });
+ 
+       this.registration = registration;
+diff --git a/apps/web/src/workers/whisper-worker.ts b/apps/web/src/workers/whisper-worker.ts
+index ef2c5a9d..7473aaba 100644
+--- a/apps/web/src/workers/whisper-worker.ts
++++ b/apps/web/src/workers/whisper-worker.ts
+@@ -9,7 +9,8 @@ import {
+ } from "./whisper-models";
+ import { ortWasmPathsFor, pickOnnxThreads } from "./whisper-threads";
+ 
+-const MODEL_HOST = "https://media.openreel.video/models/";
++// Jarvis Reel: fetch model weights straight from Hugging Face rather than upstream OpenReel's CDN.
++const MODEL_HOST = "https://huggingface.co/";
+ 
+ env.allowLocalModels = false;
+ env.allowRemoteModels = true;
+diff --git a/apps/web/vite.config.ts b/apps/web/vite.config.ts
+index 5b324a64..dd3b644a 100644
+--- a/apps/web/vite.config.ts
++++ b/apps/web/vite.config.ts
+@@ -41,7 +41,7 @@ function desktopHtmlPlugin() {
+ }
+ 
+ export default defineConfig({
+-  base: isDesktop ? "./" : "/",
++  base: process.env.OPENREEL_BASE ?? (isDesktop ? "./" : "/"),
+   plugins: [react(), desktopHtmlPlugin(), stripFfmpegPlugin(isDesktop), pruneFontsPlugin(isDesktop), desktopPreloadPlugin(isDesktop), ortRuntimePlugin()],
+   assetsInclude: ["**/*.wasm"],
+   resolve: {
+diff --git a/packages/core/src/video/overlay-three-renderer.ts b/packages/core/src/video/overlay-three-renderer.ts
+index 64d7b8d6..2b52a626 100644
+--- a/packages/core/src/video/overlay-three-renderer.ts
++++ b/packages/core/src/video/overlay-three-renderer.ts
+@@ -29,8 +29,9 @@ const FONT_CACHE = new Map<string, Font>();
+ const FONT_LOADING = new Map<string, Promise<Font>>();
+ const FONT_READY_CALLBACKS = new Map<string, Set<() => void>>();
+ 
+-const DEFAULT_3D_FONT_URL = "/fonts/helvetiker_regular.typeface.json";
+-const DEFAULT_3D_BOLD_FONT_URL = "/fonts/helvetiker_bold.typeface.json";
++const APP_BASE = ((import.meta as unknown as { env?: { BASE_URL?: string } }).env?.BASE_URL) ?? "/";
++const DEFAULT_3D_FONT_URL = `${APP_BASE}fonts/helvetiker_regular.typeface.json`;
++const DEFAULT_3D_BOLD_FONT_URL = `${APP_BASE}fonts/helvetiker_bold.typeface.json`;
+ const TEXT_GEOMETRY_CACHE_ENTRIES = 32;
+ const TEXT_GEOMETRY_CACHE_BYTES = 16 * 1024 * 1024;
+ 

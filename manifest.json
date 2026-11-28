@@ -1,0 +1,47 @@
+{
+  "name": "Jarvis Reel",
+  "short_name": "Jarvis Reel",
+  "description": "Private, on-device video and audio editor by Hammer and Pixel Studios. Based on OpenReel Video by Augustus Otu (MIT).",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#1C1C1E",
+  "theme_color": "#1C1C1E",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "categories": [
+    "productivity",
+    "utilities",
+    "multimedia"
+  ],
+  "prefer_related_applications": false,
+  "id": "./",
+  "scope": "./",
+  "display_override": [
+    "standalone"
+  ]
+}
